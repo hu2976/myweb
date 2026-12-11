@@ -78,6 +78,7 @@ In my spare time, I gather my hobbies and small victories right here. And I trul
     "创新思维",
     "氛围编程 Vibe Coding",
     "美工设计 Design",
+    "注册营养师",
     "普通话一级乙等",
     "计算机二级",
     "英语六级",
