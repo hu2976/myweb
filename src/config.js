@@ -69,7 +69,7 @@ In my spare time, I gather my hobbies and small victories right here. And I trul
 
   // 技能（首页以标签展示，中文）
   skills: [
-    "营养学知识",
+    "新媒体运营",
     "公开演讲",
     "主持采访",
     "文案写作",
