@@ -334,6 +334,19 @@ In my spare time, I gather my hobbies and small victories right here. And I trul
       date: "2026-12-12",
     },
     {
+      slug: "flavor-pairing",
+      kind: "play",
+      title: "风味搭配手册",
+      oneLiner: "共有的香气越多，越搭",
+      description:
+        "157 种食材，每种按 14 类香气打分、画成风味轮。最佳搭配要同时满足两条：香气接近，并且在 5.6 万份真实菜谱里常一起出现；香气接近却很少有人一起用的，单独列成「意外搭配」，比如蓝莓和香菜都含芳樟醇。每种食材有一张香气点阵，可以和搭配对象逐列比较；300 道菜谱各配一张食材连线图，同色的线就是共有的那类香气。思路参考《食物风味搭配科学》，分子数据来自 Ahn 2011 和 FlavorDB，照片来自 Wikimedia Commons。",
+      tags: ["风味搭配", "香气化学", "菜谱"],
+      cover: "/images/work-flavor-pairing.webp",
+      file: "/works/files/flavor-pairing.html",
+      cta: "翻翻看",
+      date: "2026-12-12",
+    },
+    {
       slug: "tuichao",
       kind: "play",
       title: "退潮 · ebbing",
