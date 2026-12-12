@@ -321,6 +321,19 @@ In my spare time, I gather my hobbies and small victories right here. And I trul
       date: "2026-12-11",
     },
     {
+      slug: "world-dessert-map",
+      kind: "play",
+      title: "世界甜品地图",
+      oneLiner: "甜味走过的路",
+      description:
+        "糖从新几内亚出发，经印度、波斯和阿拉伯人传进地中海，又随大航海种满加勒比。62 个城市、172 道甜品，按烘焙、奶与蛋、冰品、糖浆与油炸、糖果巧克力、米豆甜点筛选；每一道单独写原料、做法、口感评分、关键工艺和制作温度，配实拍图。",
+      tags: ["甜品", "交互地图"],
+      cover: "/images/work-world-dessert-map.webp",
+      file: "/works/files/world-dessert-map.html",
+      cta: "走进地图",
+      date: "2026-12-12",
+    },
+    {
       slug: "tuichao",
       kind: "play",
       title: "退潮 · ebbing",

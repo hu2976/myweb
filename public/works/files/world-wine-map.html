@@ -66,6 +66,8 @@ header{
 .zlab{position:absolute;transform:translate(-2px,-100%);text-align:left;pointer-events:auto;
   cursor:pointer;transition:opacity .35s;white-space:nowrap;z-index:14;padding:12px 30px 9px 4px;
   background:radial-gradient(125% 135% at 4% 55%,rgba(6,13,12,.93) 0%,rgba(6,13,12,.66) 42%,rgba(6,13,12,0) 76%)}
+.zlab.zx{visibility:hidden;pointer-events:none}
+.zlab.zmini .zs,.zlab.zmini .zc{display:none!important}.zlab.zmini .zn{font-size:16px!important}
 .zlab.ztl{transform:translate(-2px,-100%)}.zlab.ztr{transform:translate(calc(-100% + 2px),-100%);text-align:right}
 .zlab.zbr{transform:translate(calc(-100% + 2px),0);text-align:right}
 .zlab.zbl,.zlab.bl{transform:translate(-2px,0);
@@ -205,6 +207,13 @@ p:last-child{margin-bottom:0}
 .vm dt{font-size:10.5px;letter-spacing:.08em;color:var(--gold);line-height:1.7;
   border-right:1px solid var(--line2)}
 .vm dd{margin:0;font-size:12.5px;color:var(--txt2);line-height:1.7}
+.vcup{margin:12px 0 0;font-size:13px}
+.var .tags{margin-top:10px}.var .tag{font-size:11px;padding:3px 9px}
+.var .bars{margin-top:11px;gap:5px}.var .bar{grid-template-columns:58px 1fr 26px}.vstep dt,.var .bar i{white-space:nowrap}
+.vstep{display:grid;grid-template-columns:58px 1fr;gap:10px;margin-top:11px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;line-height:1.7}
+.vstep dt{color:var(--gold-d);font-size:11px;letter-spacing:.04em}.vstep dd{margin:0;color:var(--txt2)}
+.vstep dd b{color:var(--txt);font-weight:600;margin-right:8px}
+.vscale{margin-top:7px}.vscale .scale{height:14px}
 .vn{font-size:11.5px;color:var(--txt3);line-height:1.75;margin:10px 0 0;padding-top:9px;
   border-top:1px dashed var(--line)}
 .vn:before{content:"\203B\2002";color:var(--gold-d)}
@@ -632,9 +641,14 @@ function layoutZoneLabels(){
   const fixed = placed.length, boxOf = new Map();
   const dots = markers.filter(d => !d.zone).map(d => px(d.lon, d.lat));
   // 两轮：第一轮按顺序贪心放；第二轮每个标题在别人都定好后再挑一次，先放的也能让位
-  for (let pass = 0; pass < 2; pass++) for (const m of zs){
-    const others = placed.slice(0, fixed).concat([...boxOf].filter(([k]) => k !== m).map(([,v]) => v));
-    const [x,y,w,h] = m.z.box, W = m.el.offsetWidth, H = m.el.offsetHeight;
+  const hit = (box, others) => {
+    let s = (box.l < 0 || box.t < 0 || box.r > SW || box.b > SH) ? 1000 : 0;
+    return s + 100 * others.filter(p => !(box.r < p.l || box.l > p.r || box.b < p.t || box.t > p.b)).length;
+  };
+  const ndots = box => dots.filter(([dx,dy]) => dx > box.l && dx < box.r && dy > box.t && dy < box.b).length;
+  // 找一个位置：先试框的八个角；都压东西就在框周围 ±120px 内按 12px 网格找空位（越远扣分越多）
+  function search(m, others, W, H){
+    const [x,y,w,h] = m.z.box;
     const cands = m.z.lab0 ? [m.z.lab0] : [[x,y,'tl'],[x,y+h,'bl'],[x+w,y,'tr'],[x+w,y+h,'br'],[x+w,y,'tl'],[x,y,'tr'],[x+w,y+h,'bl'],[x,y+h,'br']];
     let best = null, bestS = Infinity;
     for (const [cx,cy,a] of cands){
@@ -642,15 +656,41 @@ function layoutZoneLabels(){
       const l = a[1]==='r' ? px0 - W : px0, t = a[0]==='t' ? py0 - H : py0;
       const box = {l, t, r:l+W, b:t+H};
       // 出屏 1000 分、压标题/导语/选择栏 100 分、每压一个产区圆点 1 分，取最低
-      let s = (l < 0 || t < 0 || box.r > SW || box.b > SH) ? 1000 : 0;
-      s += 100 * others.filter(p => !(box.r < p.l || box.l > p.r || box.b < p.t || box.t > p.b)).length;
-      s += dots.filter(([dx,dy]) => dx > l && dx < box.r && dy > t && dy < box.b).length;
+      const s = hit(box, others) + ndots(box);
       if (s < bestS){ bestS = s; best = [cx,cy,a,box]; }
     }
-    const [cx,cy,a,box] = best;
+    if (bestS >= 100){
+      const [ax, ay] = px(x-180, 90-y), [bx, by] = px(x+w-180, 90-y-h), deg = cam.w / SW;
+      for (let gx = ax - 120; gx <= bx + 120; gx += 12) for (let gy = ay - 120; gy <= by + 120; gy += 12){
+        const box = {l:gx, t:gy - H, r:gx + W, b:gy};
+        let sc = hit(box, others);
+        if (sc >= 100) continue;
+        sc += ndots(box) + Math.hypot(Math.max(ax - box.r, 0, box.l - bx), Math.max(ay - box.b, 0, box.t - by)) * 0.05;
+        if (sc < bestS){ bestS = sc; best = [x + (gx - ax) * deg, y + (gy - ay) * deg, 'tl', box]; }
+      }
+    }
+    return [bestS, best];
+  }
+  // 两轮：第一轮按顺序贪心放；第二轮每个标题在别人都定好后再挑一次，先放的也能让位
+  // 放不下时先缩成只剩中文名再找；还放不下就不显示（底部分幅栏照样能进）
+  // 完整版和缩略版的尺寸各量一次，之后只算不改 DOM，最后统一定类名（反复切类名会留下残影）
+  const size = new Map();
+  for (const m of zs){
+    m.el.className = 'zlab'; const f = [m.el.offsetWidth, m.el.offsetHeight];
+    m.el.className = 'zlab zmini'; size.set(m, {f, s:[m.el.offsetWidth, m.el.offsetHeight]});
+  }
+  const pick = new Map();
+  for (let pass = 0; pass < 2; pass++) for (const m of zs){
+    const others = placed.slice(0, fixed).concat([...boxOf].filter(([k]) => k !== m).map(([,v]) => v));
+    const {f, s:sm} = size.get(m);
+    let [bestS, best] = search(m, others, ...f), mini = false;
+    if (bestS >= 100){ mini = true; [bestS, best] = search(m, others, ...sm); }
+    pick.set(m, [best, mini, bestS >= 100]);
+    if (bestS >= 100) boxOf.delete(m); else boxOf.set(m, best[3]);
+  }
+  for (const [m, [[cx,cy,a], mini, hide]] of pick){
     m.lon = cx - 180; m.lat = 90 - cy;
-    m.el.className = 'zlab z' + a;
-    boxOf.set(m, box);
+    m.el.className = 'zlab z' + a + (mini ? ' zmini' : '') + (hide ? ' zx' : '');
   }
   positionLabels();
 }
@@ -665,8 +705,8 @@ function layoutLabels(){
   const ms = markers.filter(m => !m.zone && m.el.style.display !== 'none'
                               && !m.el.classList.contains('tiny'))
                     .sort((a,b) => a.el.offsetTop - b.el.offsetTop);
-  // 先把所有圆点占住，名字宁可不显示也不压在别的产区上
-  for (const m of markers.filter(m => !m.zone && m.el.style.display !== 'none'))
+  // 先把所有圆点占住，名字宁可不显示也不压在别的产区上；筛选落选的暗点不占位，名字让给匹配项
+  for (const m of markers.filter(m => !m.zone && m.el.style.display !== 'none' && !m.el.classList.contains('dim')))
     placed.push({l:parseFloat(m.el.style.left) - 5, t:parseFloat(m.el.style.top) - 5,
                  r:parseFloat(m.el.style.left) + 5, b:parseFloat(m.el.style.top) + 5});
   for (const m of ms){
@@ -796,14 +836,26 @@ function closePanel(){ panel.classList.remove('open'); }
 function openPanel(r){
   const imgs = IMGS[r.id] || [];
   const AX = CFG.axis, F = r.finish;
-  let scale = '';
-  if (AX && F.lo != null){
+  const scaleOf = F => {
+    if (!AX || !F || F.lo == null) return '';
     const span = AX.max - AX.min, cl = v => Math.min(AX.max, Math.max(AX.min, v));
     const l = (cl(F.lo) - AX.min)/span*100, w = Math.max(1.5, (cl(F.hi) - cl(F.lo))/span*100);
-    scale = `<div class="scale" style="background:${AX.grad}"><div class="win" style="left:${l}%;width:${w}%"></div></div>
+    return `<div class="scale" style="background:${AX.grad}"><div class="win" style="left:${l}%;width:${w}%"></div></div>
       <div class="scaleax">${AX.labels.map(t=>`<span>${t}</span>`).join('')}</div>`;
-  }
+  };
+  const scale = scaleOf(F);
   const bars = CFG.radar;
+  const barsOf = R => `<div class="bars">${bars.map(([n,k])=>`
+      <div class="bar" style="color:${ZC[r.group]}"><i>${n}</i>
+        <u><b style="width:${R[k]*20}%"></b></u><em>${R[k]}/5</em></div>`).join('')}</div>`;
+  const tagsOf = T => `<div class="tags">${T.map(t=>`<button class="tag" data-tag="${t}">${t}</button>`).join('')}</div>`;
+  // 条目自带评分（如甜品图：一城几道甜品各打各的）时，标签/描写/评分/工艺/温度都进每张卡片
+  const own = v => v.radar ? `
+      <p class="cup vcup">${v.cup}</p>
+      ${tagsOf(v.tags || [])}
+      ${barsOf(v.radar)}
+      ${v.m ? `<div class="vstep"><dt>${S.methods}</dt><dd><b>${v.m.n}</b>${v.m.why}</dd></div>` : ''}
+      ${v.t ? `<div class="vstep"><dt>${S.finish}</dt><dd><b>${v.t.n}</b></dd></div><div class="vscale">${scaleOf(v.t)}</div>` : ''}` : '';
   const c = r.terroir, S = CFG.sec;
   $('#pbody').innerHTML = `
   ${imgs.length ? `<div class="phero" id="phero">
@@ -837,30 +889,29 @@ function openPanel(r){
         <div><dt>${CFG.itemA}</dt><dd>${v.a}</dd></div>
         <div><dt>${CFG.itemB}</dt><dd>${v.b}</dd></div>
       </dl>
+      ${own(v)}
       ${v.note ? `<p class="vn">${v.note}</p>` : ''}
     </div>`).join('')}
-    <div class="tags">${r.tags.map(t=>`<button class="tag" data-tag="${t}">${t}</button>`).join('')}</div>
+    ${r.radar ? `${tagsOf(r.tags)}
     <p class="cup">${r.cup}</p>
-    <div class="bars">${bars.map(([n,k])=>`
-      <div class="bar" style="color:${ZC[r.group]}"><i>${n}</i>
-        <u><b style="width:${r.radar[k]*20}%"></b></u><em>${r.radar[k]}/5</em></div>`).join('')}</div>
+    ${barsOf(r.radar)}` : ''}
   </section>
 
-  <section>
+  ${r.methods && r.methods.length ? `<section>
     <h3>${S.methods}</h3>
     ${r.methods.map(p=>`<div class="proc"><header><b>${p.n}</b>
       <span class="lvl${/标志|唯一|首选/.test(p.lvl)?'':' s'}">${p.lvl}</span></header>
       <p>${p.why}</p></div>`).join('')}
-  </section>
+  </section>` : ''}
 
-  <section>
+  ${F ? `<section>
     <h3>${S.finish}</h3>
     <div class="roast">
       <div class="rt"><b>${F.n}</b><span>${F.range}</span></div>
       ${scale}
       <p>${F.why}</p>
     </div>
-  </section>
+  </section>` : ''}
 
   ${imgs.length ? `<div class="credit">图片来自 Wikimedia Commons，均为自由版权。${
     imgs.map(i=>`<br>· ${i.url?`<a href="${i.url}" target="_blank" rel="noopener">${i.src}</a>`:i.src}${
@@ -894,6 +945,7 @@ addEventListener('resize', moreHint);
 
 /* ---------- 风味筛选 ---------- */
 const TAGCOUNT = {};
+REGIONS.forEach(r => { if (!r.tags) r.tags = [...new Set(r.items.flatMap(v => v.tags || []))]; });   // 标签只写在每道上时，城市的标签取并集，供筛选
 REGIONS.forEach(r => r.tags.forEach(t => TAGCOUNT[t] = (TAGCOUNT[t]||0)+1));
 const TOPTAGS = Object.entries(TAGCOUNT).sort((a,b)=>b[1]-a[1]).slice(0,11).map(x=>x[0]);
 $('#filters').innerHTML = `<span style="color:var(--txt3);font-size:11px;letter-spacing:.1em">${CFG.filterLabel||'风味筛选'}</span>` +
